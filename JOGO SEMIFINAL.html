@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>standart, survive the beggars</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+    margin: 0;
+    background: #0f0f1a;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+}
+
+canvas {
+    display: block;
+    margin: auto;
+    background: linear-gradient(#1b1b3a, #0a0a14);
+}
+
+.ui {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: white;
+    font-size: 18px;
+}
+
+.timer {
+    position: absolute;
+    top: 10px;
+    right: 20px;
+    color: white;
+    font-size: 16px;
+}
+
+.mobile-btn {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+}
+</style>
+</head>
+
+<body>
+
+<div class="ui">standart, survive the beggars</div>
+<div class="timer" id="timer">Tempo: 00:00</div>
+<div class="mobile-btn"></div>
+
+<canvas id="game" width="900" height="400"></canvas>
+
+<audio id="jumpSound" src="https://assets.mixkit.co/sfx/preview/mixkit-game-jump-coin-216.mp3"></audio>
+<audio id="deathSound" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-retro-game-over-213.mp3"></audio>
+<audio id="music" loop src="https://assets.mixkit.co/music/preview/mixkit-tech-house-vibes-130.mp3"></audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const jumpSound = document.getElementById("jumpSound");
+const deathSound = document.getElementById("deathSound");
+const music = document.getElementById("music");
+const timerEl = document.getElementById("timer");
+
+music.volume = 0.4;
+music.play();
+
+let gravity = 0.6;
+let speed = 4;
+let gameOver = false;
+
+let startTime = Date.now();
+
+const player = {
+    x: 120,
+    y: 280,
+    size: 30,
+    vy: 0,
+    onGround: false
+};
+
+let obstacles = [];
+
+function spawnObstacle() {
+    obstacles.push({
+        x: canvas.width,
+        y: 310,
+        w: 32,
+        h: 40
+    });
+}
+
+setInterval(spawnObstacle, 1200);
+
+function action() {
+    if (gameOver) return;
+    if (player.onGround) {
+        player.vy = -12;
+        jumpSound.currentTime = 0;
+        jumpSound.play();
+    }
+}
+
+document.addEventListener("keydown", e => {
+    if (e.code === "Space") action();
+    if (e.code === "KeyR") reset();
+});
+
+canvas.addEventListener("mousedown", action);
+document.querySelector(".mobile-btn").addEventListener("touchstart", action);
+
+function reset() {
+    player.y = 280;
+    player.vy = 0;
+    obstacles = [];
+    gameOver = false;
+    startTime = Date.now();
+}
+
+function updateTimer() {
+    if (gameOver) return;
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const min = String(Math.floor(elapsed / 60)).padStart(2, "0");
+    const sec = String(elapsed % 60).padStart(2, "0");
+    timerEl.textContent = `Tempo: ${min}:${sec}`;
+}
+
+function update() {
+    if (gameOver) return;
+
+    player.vy += gravity;
+    player.y += player.vy;
+
+    if (player.y + player.size >= 360) {
+        player.y = 360 - player.size;
+        player.vy = 0;
+        player.onGround = true;
+    } else {
+        player.onGround = false;
+    }
+
+    obstacles.forEach(o => o.x -= speed);
+    obstacles = obstacles.filter(o => o.x + o.w > 0);
+
+    obstacles.forEach(o => {
+        if (
+            player.x < o.x + o.w &&
+            player.x + player.size > o.x &&
+            player.y < o.y + o.h &&
+            player.y + player.size > o.y
+        ) {
+            deathSound.play();
+            gameOver = true;
+        }
+    });
+
+    updateTimer();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#222";
+    ctx.fillRect(0, 360, canvas.width, 40);
+
+    ctx.fillStyle = "#1e90ff";
+    ctx.fillRect(player.x, player.y, player.size, player.size);
+
+    ctx.fillStyle = "white";
+    ctx.font = "14px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("standart", player.x + 15, player.y - 6);
+
+    ctx.fillStyle = "red";
+    obstacles.forEach(o => {
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+    });
+
+    if (gameOver) {
+        ctx.fillStyle = "white";
+        ctx.font = "26px Arial";
+        ctx.fillText("VOCÊ MORREU", canvas.width / 2, canvas.height / 2);
+        ctx.font = "16px Arial";
+        ctx.fillText(
+            "APERTE A TECLA R PARA REINICIAR",
+            canvas.width / 2,
+            canvas.height / 2 + 30
+        );
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
